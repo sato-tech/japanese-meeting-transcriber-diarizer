@@ -1,0 +1,31 @@
+# ── 秘密情報 ──
+.env
+.env.local
+.env.*.local
+
+# ── Python ──
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── 出力・モデルキャッシュ ──
+output/
+*.log
+
+# ── macOS ──
+.DS_Store
+
+# ── IDE ──
+.vscode/
+.idea/
+*.swp

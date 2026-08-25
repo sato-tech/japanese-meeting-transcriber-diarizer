@@ -1,0 +1,213 @@
+<!--
+  runbook HTML シェル(非エンジニア向け・自己完結)
+  - CDN/外部依存なし: ダブルクリックで開ける(file:// で動く)
+  - アイコンはインライン SVG(絵文字で代用しない / feedback-tasteful-icons-not-emoji)
+  - コマンドは 1 クリックでコピー / 印刷きれい / ライト・ダーク対応
+  プレースホルダ(TITLE / GENERATED_DATE / TOC / CONTENT の二重波括弧)は
+  runbook-md2html.mjs が差し込む。この注釈内には実プレースホルダを書かないこと。
+-->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>appointment Summary 機能説明</title>
+<style>
+  :root{
+    --bg:#f7f6f3; --panel:#ffffff; --ink:#242019; --muted:#6b6459;
+    --line:#e5e1d8; --accent:#c2632b; --accent-soft:#fbeee2;
+    --code-bg:#2b2723; --code-ink:#f4efe8;
+    --warn-bg:#fdf3e3; --warn-line:#e6a54a; --warn-ink:#8a5a12;
+    --ok-bg:#eef6ed; --ok-line:#7fae74; --ok-ink:#3c6b34;
+    --radius:14px; --maxw:820px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#1a1815; --panel:#221f1b; --ink:#ece7de; --muted:#a79f92;
+      --line:#37322c; --accent:#e08a53; --accent-soft:#33261c;
+      --code-bg:#141210; --code-ink:#f0ebe2;
+      --warn-bg:#332818; --warn-line:#c98d3a; --warn-ink:#f0c380;
+      --ok-bg:#1e2a1c; --ok-line:#5f8a55; --ok-ink:#a8d09c;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;
+    font-size:17px; line-height:1.9; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:32px 20px 96px}
+  header.doc{margin:8px 0 28px}
+  header.doc h1{
+    font-size:1.9rem; line-height:1.35; margin:0 0 10px;
+    display:flex; align-items:center; gap:12px;
+  }
+  header.doc h1 svg{flex:0 0 auto; color:var(--accent)}
+  .meta{color:var(--muted); font-size:.92rem; margin:0}
+  /* --- 目次 --- */
+  nav.toc{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 18px; margin:0 0 28px;
+  }
+  nav.toc .toc-h{
+    display:flex; align-items:center; gap:8px; font-weight:700;
+    font-size:.82rem; letter-spacing:.06em; color:var(--muted);
+    text-transform:uppercase; margin-bottom:8px;
+  }
+  nav.toc ol{margin:0; padding:0; list-style:none; counter-reset:toc}
+  nav.toc li{counter-increment:toc; margin:2px 0}
+  nav.toc a{
+    display:flex; gap:10px; align-items:baseline;
+    color:var(--ink); text-decoration:none; padding:5px 8px; border-radius:8px;
+  }
+  nav.toc a:hover{background:var(--accent-soft)}
+  nav.toc a::before{
+    content:counter(toc); flex:0 0 auto; min-width:1.4em; text-align:center;
+    color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums;
+  }
+  /* --- 見出し --- */
+  main h2{
+    font-size:1.32rem; margin:40px 0 14px; padding:10px 0 10px 14px;
+    border-left:5px solid var(--accent); line-height:1.4; scroll-margin-top:16px;
+  }
+  main h3{font-size:1.1rem; margin:26px 0 10px}
+  main h4{font-size:1rem; margin:20px 0 8px; color:var(--muted)}
+  main p{margin:12px 0}
+  main a{color:var(--accent); text-decoration:underline; text-underline-offset:2px}
+  /* --- リスト(手順) --- */
+  main ul,main ol{margin:12px 0; padding-left:0; list-style:none}
+  main li{position:relative; padding-left:30px; margin:8px 0}
+  main ul>li::before{
+    content:""; position:absolute; left:8px; top:.7em; width:7px; height:7px;
+    border-radius:50%; background:var(--accent);
+  }
+  main ol{counter-reset:step}
+  main ol>li{counter-increment:step}
+  main ol>li::before{
+    content:counter(step); position:absolute; left:0; top:.05em;
+    width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff;
+    font-size:.78rem; font-weight:700; display:flex; align-items:center; justify-content:center;
+  }
+  /* --- コード / コマンド --- */
+  code{
+    font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:.9em;
+    background:var(--accent-soft); color:var(--ink); padding:.12em .4em; border-radius:6px;
+  }
+  .cmd{position:relative; margin:14px 0}
+  .cmd .lang{
+    position:absolute; top:9px; left:14px; font-size:.68rem; letter-spacing:.05em;
+    color:var(--muted); text-transform:uppercase; font-family:"SF Mono",ui-monospace,monospace;
+  }
+  .cmd .lang ~ pre{padding-top:30px}
+  /* --- 図(mermaid 等のソース表示) --- */
+  figure.diagram{margin:16px 0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  figure.diagram figcaption{
+    display:flex; align-items:center; gap:7px; padding:9px 14px; font-size:.8rem; font-weight:700;
+    color:var(--muted); background:var(--accent-soft); border-bottom:1px solid var(--line);
+  }
+  figure.diagram figcaption svg{color:var(--accent)}
+  figure.diagram pre{
+    margin:0; padding:14px 16px; overflow-x:auto; line-height:1.6; font-size:.82rem;
+    font-family:"SF Mono",ui-monospace,Menlo,monospace; color:var(--ink);
+  }
+  /* mermaid が描画した SVG(.mermaid の中身を置換) */
+  figure.diagram .mermaid{margin:0; padding:18px 16px; overflow-x:auto; text-align:center; line-height:normal}
+  figure.diagram .mermaid svg{max-width:100%; height:auto}
+  figure.diagram .mermaid:not([data-processed]){ /* 描画前は隠してソースのチラつきを防ぐ */
+    color:var(--muted); font-family:"SF Mono",ui-monospace,monospace; font-size:.8rem; white-space:pre; text-align:left;
+  }
+  .cmd pre{
+    margin:0; background:var(--code-bg); color:var(--code-ink);
+    padding:16px 54px 16px 18px; border-radius:12px; overflow-x:auto; line-height:1.7;
+  }
+  .cmd pre code{background:none; color:inherit; padding:0; font-size:.88rem}
+  .copy-btn{
+    position:absolute; top:9px; right:9px; display:flex; align-items:center; gap:5px;
+    background:rgba(255,255,255,.1); color:var(--code-ink); border:1px solid rgba(255,255,255,.18);
+    border-radius:8px; padding:5px 9px; font-size:.75rem; cursor:pointer; font-family:inherit;
+  }
+  .copy-btn:hover{background:rgba(255,255,255,.2)}
+  .copy-btn.done{background:var(--ok-line); border-color:var(--ok-line); color:#fff}
+  /* --- 引用 / 注意ボックス --- */
+  blockquote{
+    margin:16px 0; padding:14px 16px; border-radius:12px;
+    background:var(--panel); border:1px solid var(--line); border-left:5px solid var(--muted);
+    color:var(--ink);
+  }
+  blockquote.warn{background:var(--warn-bg); border-color:var(--warn-line); color:var(--warn-ink)}
+  blockquote.ok{background:var(--ok-bg); border-color:var(--ok-line); color:var(--ok-ink)}
+  blockquote p{margin:6px 0}
+  blockquote .cbox{display:flex; gap:10px; align-items:flex-start}
+  blockquote .cbox svg{flex:0 0 auto; margin-top:3px}
+  /* --- 表 --- */
+  .tbl-wrap{overflow-x:auto; margin:16px 0}
+  table{border-collapse:collapse; width:100%; background:var(--panel); border-radius:12px; overflow:hidden}
+  th,td{padding:11px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:var(--accent-soft); font-weight:700; font-size:.92rem}
+  tr:last-child td{border-bottom:none}
+  hr{border:none; border-top:1px solid var(--line); margin:32px 0}
+  footer.doc{margin-top:48px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem}
+  /* --- 印刷 --- */
+  @media print{
+    :root{--bg:#fff; --panel:#fff}
+    body{font-size:12pt}
+    .copy-btn{display:none}
+    nav.toc{break-inside:avoid}
+    main h2{break-after:avoid}
+    .cmd pre{white-space:pre-wrap; word-break:break-all}
+    a{color:inherit; text-decoration:none}
+  }
+  @media (max-width:560px){ body{font-size:16px} .wrap{padding:20px 14px 72px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="doc">
+    <h1>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+      <span>appointment Summary 機能説明</span>
+    </h1>
+    <p class="meta">ドキュメント &middot; 生成日 2026-07-13</p>
+  </header>
+  <nav class="toc"><div class="toc-h"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>この文書の中身</div><ol><li><a href="#概要">概要</a></li><li><a href="#主な機能">主な機能</a></li><li><a href="#技術スタック--構成">技術スタック / 構成</a></li><li><a href="#入力--出力">入力 / 出力</a></li><li><a href="#状態備考">状態・備考</a></li></ol></nav>
+  <main>
+<h2 id="概要">概要</h2>
+<p>録音・録画ファイルを入力し、話者分離付きの文字起こしテキスト（と JSON / SRT）を出力する高精度・無料・ローカル完結のパイプライン。すべて無料ツールで構成され、Claude API は使わない（コストゼロ）。アポイント等の会話音声を文字化する用途。</p>
+<h2 id="主な機能">主な機能</h2>
+<ul><li>音声前処理（ノイズ除去・16kHz 変換）</li><li>faster-whisper large-v3 による文字起こし（ハルシネーション3層防御）</li><li>WhisperX による単語レベルタイムスタンプ整列</li><li>pyannote/speaker-diarization-3.1 による話者分離</li><li>正規表現 TERM_DICT による専門用語・固有名詞の確定置換</li><li>短セグメントマージ等の後処理、バッチ（ディレクトリ一括）処理対応</li></ul>
+<h2 id="技術スタック--構成">技術スタック / 構成</h2>
+<ul><li>Python 3.10+（CPU 前提、config.py で GPU/MPS 切替可）</li><li>faster-whisper / WhisperX / pyannote.audio / noisereduce / librosa</li><li>skills/ に preprocess・transcribe・diarize・correct_terms・postprocess を単一責任で分離。<code>pipeline.py</code> が統合、<code>run.py</code> が CLI、<code>config.py</code> に設定集約</li><li>HuggingFace トークンは pyannote モデル用にのみ必要（.env 管理）</li></ul>
+<h2 id="入力--出力">入力 / 出力</h2>
+<ul><li>入力: mp4 / mp3 / wav / m4a 等の録音・録画ファイル、話者数指定（任意）</li><li>出力: <code>output/</code> に {stem}_transcript.txt / {stem}_data.json / {stem}.srt</li></ul>
+<h2 id="状態備考">状態・備考</h2>
+<ul><li>wolfe 社向け案件（B2B 会議/アポ音声の文字起こし想定）</li><li>実装は Phase 1〜5 完了済み（PLAN.md でチェック済み）。output/ に実行成果物あり</li><li>REPORT.md に Web 公開時の基盤選定（Modal Labs serverless GPU 等）の検討あり。現状はローカル CLI</li></ul>
+<hr>
+<p>*自動生成: Claude Code (2026-06-29)*</p>
+  </main>
+  <footer class="doc">この文書は元の <code>.md</code> から自動生成されています。内容の修正は <code>.md</code> 側を直してください。</footer>
+</div>
+<script>
+(function(){
+  // コード/コマンドに「コピー」ボタンを付与
+  var copyIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  document.querySelectorAll('.cmd').forEach(function(box){
+    var pre = box.querySelector('pre'); if(!pre) return;
+    var btn = document.createElement('button');
+    btn.className='copy-btn'; btn.type='button';
+    btn.innerHTML = copyIcon + '<span>コピー</span>';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText;
+      var done = function(){ btn.classList.add('done'); btn.querySelector('span').textContent='コピー済み';
+        setTimeout(function(){ btn.classList.remove('done'); btn.querySelector('span').textContent='コピー'; },1600); };
+      if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, function(){}); }
+      else { var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select();
+             try{document.execCommand('copy');}catch(e){} document.body.removeChild(t); done(); }
+    });
+    box.appendChild(btn);
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!--
+  runbook HTML シェル(非エンジニア向け・自己完結)
+  - CDN/外部依存なし: ダブルクリックで開ける(file:// で動く)
+  - アイコンはインライン SVG(絵文字で代用しない / feedback-tasteful-icons-not-emoji)
+  - コマンドは 1 クリックでコピー / 印刷きれい / ライト・ダーク対応
+  プレースホルダ(TITLE / GENERATED_DATE / TOC / CONTENT の二重波括弧)は
+  runbook-md2html.mjs が差し込む。この注釈内には実プレースホルダを書かないこと。
+-->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>appointment Summary 手順書</title>
+<style>
+  :root{
+    --bg:#f7f6f3; --panel:#ffffff; --ink:#242019; --muted:#6b6459;
+    --line:#e5e1d8; --accent:#c2632b; --accent-soft:#fbeee2;
+    --code-bg:#2b2723; --code-ink:#f4efe8;
+    --warn-bg:#fdf3e3; --warn-line:#e6a54a; --warn-ink:#8a5a12;
+    --ok-bg:#eef6ed; --ok-line:#7fae74; --ok-ink:#3c6b34;
+    --radius:14px; --maxw:820px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#1a1815; --panel:#221f1b; --ink:#ece7de; --muted:#a79f92;
+      --line:#37322c; --accent:#e08a53; --accent-soft:#33261c;
+      --code-bg:#141210; --code-ink:#f0ebe2;
+      --warn-bg:#332818; --warn-line:#c98d3a; --warn-ink:#f0c380;
+      --ok-bg:#1e2a1c; --ok-line:#5f8a55; --ok-ink:#a8d09c;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;
+    font-size:17px; line-height:1.9; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:32px 20px 96px}
+  header.doc{margin:8px 0 28px}
+  header.doc h1{
+    font-size:1.9rem; line-height:1.35; margin:0 0 10px;
+    display:flex; align-items:center; gap:12px;
+  }
+  header.doc h1 svg{flex:0 0 auto; color:var(--accent)}
+  .meta{color:var(--muted); font-size:.92rem; margin:0}
+  /* --- 目次 --- */
+  nav.toc{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 18px; margin:0 0 28px;
+  }
+  nav.toc .toc-h{
+    display:flex; align-items:center; gap:8px; font-weight:700;
+    font-size:.82rem; letter-spacing:.06em; color:var(--muted);
+    text-transform:uppercase; margin-bottom:8px;
+  }
+  nav.toc ol{margin:0; padding:0; list-style:none; counter-reset:toc}
+  nav.toc li{counter-increment:toc; margin:2px 0}
+  nav.toc a{
+    display:flex; gap:10px; align-items:baseline;
+    color:var(--ink); text-decoration:none; padding:5px 8px; border-radius:8px;
+  }
+  nav.toc a:hover{background:var(--accent-soft)}
+  nav.toc a::before{
+    content:counter(toc); flex:0 0 auto; min-width:1.4em; text-align:center;
+    color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums;
+  }
+  /* --- 見出し --- */
+  main h2{
+    font-size:1.32rem; margin:40px 0 14px; padding:10px 0 10px 14px;
+    border-left:5px solid var(--accent); line-height:1.4; scroll-margin-top:16px;
+  }
+  main h3{font-size:1.1rem; margin:26px 0 10px}
+  main h4{font-size:1rem; margin:20px 0 8px; color:var(--muted)}
+  main p{margin:12px 0}
+  main a{color:var(--accent); text-decoration:underline; text-underline-offset:2px}
+  /* --- リスト(手順) --- */
+  main ul,main ol{margin:12px 0; padding-left:0; list-style:none}
+  main li{position:relative; padding-left:30px; margin:8px 0}
+  main ul>li::before{
+    content:""; position:absolute; left:8px; top:.7em; width:7px; height:7px;
+    border-radius:50%; background:var(--accent);
+  }
+  main ol{counter-reset:step}
+  main ol>li{counter-increment:step}
+  main ol>li::before{
+    content:counter(step); position:absolute; left:0; top:.05em;
+    width:22px; height:22px; border-radius:50%; background:var(--accent); color:#fff;
+    font-size:.78rem; font-weight:700; display:flex; align-items:center; justify-content:center;
+  }
+  /* --- コード / コマンド --- */
+  code{
+    font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:.9em;
+    background:var(--accent-soft); color:var(--ink); padding:.12em .4em; border-radius:6px;
+  }
+  .cmd{position:relative; margin:14px 0}
+  .cmd .lang{
+    position:absolute; top:9px; left:14px; font-size:.68rem; letter-spacing:.05em;
+    color:var(--muted); text-transform:uppercase; font-family:"SF Mono",ui-monospace,monospace;
+  }
+  .cmd .lang ~ pre{padding-top:30px}
+  /* --- 図(mermaid 等のソース表示) --- */
+  figure.diagram{margin:16px 0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  figure.diagram figcaption{
+    display:flex; align-items:center; gap:7px; padding:9px 14px; font-size:.8rem; font-weight:700;
+    color:var(--muted); background:var(--accent-soft); border-bottom:1px solid var(--line);
+  }
+  figure.diagram figcaption svg{color:var(--accent)}
+  figure.diagram pre{
+    margin:0; padding:14px 16px; overflow-x:auto; line-height:1.6; font-size:.82rem;
+    font-family:"SF Mono",ui-monospace,Menlo,monospace; color:var(--ink);
+  }
+  /* mermaid が描画した SVG(.mermaid の中身を置換) */
+  figure.diagram .mermaid{margin:0; padding:18px 16px; overflow-x:auto; text-align:center; line-height:normal}
+  figure.diagram .mermaid svg{max-width:100%; height:auto}
+  figure.diagram .mermaid:not([data-processed]){ /* 描画前は隠してソースのチラつきを防ぐ */
+    color:var(--muted); font-family:"SF Mono",ui-monospace,monospace; font-size:.8rem; white-space:pre; text-align:left;
+  }
+  .cmd pre{
+    margin:0; background:var(--code-bg); color:var(--code-ink);
+    padding:16px 54px 16px 18px; border-radius:12px; overflow-x:auto; line-height:1.7;
+  }
+  .cmd pre code{background:none; color:inherit; padding:0; font-size:.88rem}
+  .copy-btn{
+    position:absolute; top:9px; right:9px; display:flex; align-items:center; gap:5px;
+    background:rgba(255,255,255,.1); color:var(--code-ink); border:1px solid rgba(255,255,255,.18);
+    border-radius:8px; padding:5px 9px; font-size:.75rem; cursor:pointer; font-family:inherit;
+  }
+  .copy-btn:hover{background:rgba(255,255,255,.2)}
+  .copy-btn.done{background:var(--ok-line); border-color:var(--ok-line); color:#fff}
+  /* --- 引用 / 注意ボックス --- */
+  blockquote{
+    margin:16px 0; padding:14px 16px; border-radius:12px;
+    background:var(--panel); border:1px solid var(--line); border-left:5px solid var(--muted);
+    color:var(--ink);
+  }
+  blockquote.warn{background:var(--warn-bg); border-color:var(--warn-line); color:var(--warn-ink)}
+  blockquote.ok{background:var(--ok-bg); border-color:var(--ok-line); color:var(--ok-ink)}
+  blockquote p{margin:6px 0}
+  blockquote .cbox{display:flex; gap:10px; align-items:flex-start}
+  blockquote .cbox svg{flex:0 0 auto; margin-top:3px}
+  /* --- 表 --- */
+  .tbl-wrap{overflow-x:auto; margin:16px 0}
+  table{border-collapse:collapse; width:100%; background:var(--panel); border-radius:12px; overflow:hidden}
+  th,td{padding:11px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+  th{background:var(--accent-soft); font-weight:700; font-size:.92rem}
+  tr:last-child td{border-bottom:none}
+  hr{border:none; border-top:1px solid var(--line); margin:32px 0}
+  footer.doc{margin-top:48px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem}
+  /* --- 印刷 --- */
+  @media print{
+    :root{--bg:#fff; --panel:#fff}
+    body{font-size:12pt}
+    .copy-btn{display:none}
+    nav.toc{break-inside:avoid}
+    main h2{break-after:avoid}
+    .cmd pre{white-space:pre-wrap; word-break:break-all}
+    a{color:inherit; text-decoration:none}
+  }
+  @media (max-width:560px){ body{font-size:16px} .wrap{padding:20px 14px 72px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="doc">
+    <h1>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+      <span>appointment Summary 手順書</span>
+    </h1>
+    <p class="meta">操作手順 &middot; 生成日 2026-07-13</p>
+  </header>
+  <nav class="toc"><div class="toc-h"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>この文書の中身</div><ol><li><a href="#これは何か">これは何か</a></li><li><a href="#前提ツール">前提ツール</a></li><li><a href="#初回セットアップ最初の-1-回だけ">初回セットアップ（最初の 1 回だけ）</a></li><li><a href="#起動方法">起動方法</a></li><li><a href="#このフォルダの中身">このフォルダの中身</a></li><li><a href="#困ったとき">困ったとき</a></li><li><a href="#停止">停止</a></li></ol></nav>
+  <main>
+<blockquote class="warn"><div class="cbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><div><p>⚠ このファイルは <strong>system-hub がフォルダの実ファイルから機械生成した雛形</strong>です（2026-07-13 生成）。読み取れた事実だけを書いており、意図・背景・注意点は入っていません。 実態と違う所・足りない所は <strong>この <code>手順書.md</code> を直して</strong>、下のコマンドで HTML を作り直してください（md が真実源）。</p></div></div></blockquote>
+<div class="cmd"><span class="lang">bash</span><pre><code>node ~/.claude/scripts/md-to-html/runbook-md2html.mjs "$HOME/Desktop/git/01_work/015_wolfe/appointment Summary/手順書.md"</code></pre></div>
+<h2 id="これは何か">これは何か</h2>
+<p>録音・録画ファイルを入力し、話者分離付きの文字起こしテキスト（と JSON / SRT）を出力する高精度・無料・ローカル完結のパイプライン。すべて無料ツールで構成され、Claude API は使わない（コストゼロ）。アポイント等の会話音声を文字化する用途。</p>
+<p>できること・構成の詳細は <a href="機能説明.html">機能説明.html</a>（<code>機能説明.md</code> から生成）にあります。</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th>項目</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>場所</td><td><code>~/Desktop/git/01_work/015_wolfe/appointment Summary</code></td></tr>
+<tr><td>種別</td><td>python</td></tr>
+<tr><td>最終更新</td><td>2026-04-21</td></tr>
+</tbody></table></div>
+<h2 id="前提ツール">前提ツール</h2>
+<div class="tbl-wrap"><table>
+<thead><tr><th>ツール</th><th>入っているか確認</th><th>入れ方</th></tr></thead>
+<tbody>
+<tr><td>Python 3</td><td><code>python3 -V</code></td><td>macOS は標準搭載</td></tr>
+</tbody></table></div>
+<h2 id="初回セットアップ最初の-1-回だけ">初回セットアップ（最初の 1 回だけ）</h2>
+<div class="cmd"><span class="lang">bash</span><pre><code>cd "$HOME/Desktop/git/01_work/015_wolfe/appointment Summary"
+bash install.sh</code></pre></div>
+<div class="cmd"><span class="lang">bash</span><pre><code>cd "$HOME/Desktop/git/01_work/015_wolfe/appointment Summary"
+python3 -m pip install -r requirements.txt</code></pre></div>
+<p><code>.env.example</code> があります。値を入れた <code>.env</code>（Next.js 等なら <code>.env.local</code>）を作ってください。</p>
+<blockquote class="warn"><div class="cbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><div><p>⚠ <strong>API キー等の値をチャットに貼らないこと</strong>（ログに残ります）。エディタで直接 <code>.env</code> に書く。 <code>.env.example</code> は git 追跡ファイルなので、<strong>そこに実値を書かない</strong>（漏れます・そもそも読み込まれません）。</p></div></div></blockquote>
+<h2 id="起動方法">起動方法</h2>
+<p><strong>いちばん簡単なのは system-hub のカード</strong>から。このシステムのボタン: <code>claude</code> / <code>run</code></p>
+<p><strong>Python</strong></p>
+<div class="cmd"><span class="lang">bash</span><pre><code>cd "$HOME/Desktop/git/01_work/015_wolfe/appointment Summary"
+python3 run.py</code></pre></div>
+<h2 id="このフォルダの中身">このフォルダの中身</h2>
+<ul><li><code>__pycache__/</code></li><li><code>hooks/</code></li><li><code>output/</code></li><li><code>prompts/</code></li><li><code>skills/</code></li><li><code>venv/</code></li><li><code>check_env.py</code></li><li><code>CLAUDE.md</code></li><li><code>config.py</code></li><li><code>install.sh</code></li><li><code>pipeline.py</code></li><li><code>PLAN.md</code></li><li><code>REPORT.md</code></li><li><code>requirements.txt</code></li></ul>
+<p>※ 名前を並べているだけです。役割の説明は書けていないので、必要なら追記してください。</p>
+<h2 id="困ったとき">困ったとき</h2>
+<ul><li><strong>ポートが使用中（<code>address already in use</code>）</strong> → 既に起動しています。前のターミナルで <code>Ctrl-C</code>、または <code>lsof -i :&lt;ポート番号&gt;</code> で掴んでいるプロセスを確認する</li><li><strong><code>ModuleNotFoundError</code></strong> → <code>python3 -m pip install -r requirements.txt</code> をやり直す</li><li><strong>それでも直らない</strong> → system-hub の <strong>▶ Claude</strong> を押し、開いたターミナルにエラー文をそのまま貼って聞く</li></ul>
+<h2 id="停止">停止</h2>
+<p>起動したターミナルで <strong><code>Ctrl-C</code></strong>（コントロール + C）。ターミナルのウィンドウを閉じても止まります。</p>
+  </main>
+  <footer class="doc">この文書は元の <code>.md</code> から自動生成されています。内容の修正は <code>.md</code> 側を直してください。</footer>
+</div>
+<script>
+(function(){
+  // コード/コマンドに「コピー」ボタンを付与
+  var copyIcon = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  document.querySelectorAll('.cmd').forEach(function(box){
+    var pre = box.querySelector('pre'); if(!pre) return;
+    var btn = document.createElement('button');
+    btn.className='copy-btn'; btn.type='button';
+    btn.innerHTML = copyIcon + '<span>コピー</span>';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText;
+      var done = function(){ btn.classList.add('done'); btn.querySelector('span').textContent='コピー済み';
+        setTimeout(function(){ btn.classList.remove('done'); btn.querySelector('span').textContent='コピー'; },1600); };
+      if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, function(){}); }
+      else { var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select();
+             try{document.execCommand('copy');}catch(e){} document.body.removeChild(t); done(); }
+    });
+    box.appendChild(btn);
+  });
+})();
+</script>
+
+</body>
+</html>
